@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>MT Interview — Smart Search</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080c14;
+  --surface: #0f1623;
+  --surface2: #162032;
+  --border: #1e2d45;
+  --accent: #00e5ff;
+  --accent2: #ff6b35;
+  --accent3: #a855f7;
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --muted: #4a6080;
+  --sans: 'Plus Jakarta Sans', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+.header {
+  background: linear-gradient(180deg, #0d1525 0%, var(--bg) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px 12px;
+  position: sticky; top: 0; z-index: 50;
+}
+.header-top {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.logo-wrap { display:flex; align-items:center; gap:10px; }
+.logo {
+  width:38px; height:38px; border-radius:10px; flex-shrink:0;
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-weight:700; font-size:13px; color:#000;
+}
+.title { font-size:16px; font-weight:800; letter-spacing:-.4px; }
+.title span { color:var(--accent); }
+.subtitle { font-size:10px; color:var(--muted); font-family:var(--mono); }
+.count-badge {
+  background: rgba(0,229,255,0.1); border:1px solid rgba(0,229,255,0.25);
+  color: var(--accent); padding:4px 10px; border-radius:20px;
+  font-size:11px; font-weight:700; font-family:var(--mono);
+  white-space: nowrap;
+}
+
+/* ── SEARCH BAR ── */
+.search-wrap {
+  display: flex; gap: 8px; align-items: center;
+}
+.search-box {
+  flex: 1; position: relative;
+}
+.search-input {
+  width: 100%;
+  background: var(--surface2);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 16px 11px 42px;
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+.search-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,229,255,0.1);
+}
+.search-input::placeholder { color: var(--muted); }
+.search-icon {
+  position:absolute; left:13px; top:50%; transform:translateY(-50%);
+  color:var(--muted); font-size:17px; pointer-events:none;
+}
+.clear-btn {
+  position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  background:none; border:none; color:var(--muted);
+  cursor:pointer; font-size:18px; padding:4px; display:none;
+  transition: color .2s;
+}
+.clear-btn:hover { color:var(--text); }
+
+/* ── VOICE BUTTON ── */
+.voice-btn {
+  width: 46px; height: 46px; flex-shrink:0;
+  border-radius: 12px; border: 1.5px solid var(--border);
+  background: var(--surface2);
+  display: flex; align-items:center; justify-content:center;
+  cursor: pointer; font-size: 20px;
+  transition: all .2s; position: relative;
+  -webkit-user-select: none; user-select: none;
+}
+.voice-btn:hover { border-color: var(--accent2); }
+.voice-btn.listening {
+  border-color: var(--red);
+  background: rgba(239,68,68,0.15);
+  animation: voicePulse 1s infinite;
+}
+.voice-btn.listening::after {
+  content:'';
+  position:absolute; inset:-4px;
+  border-radius:16px;
+  border:2px solid var(--red);
+  animation: ringOut .8s infinite;
+}
+@keyframes voicePulse {
+  0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.4)}
+  50%{box-shadow:0 0 0 8px rgba(239,68,68,0)}
+}
+@keyframes ringOut {
+  0%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(1.4)}
+}
+
+/* ── VOICE STATUS ── */
+.voice-status {
+  display: none;
+  align-items: center; gap: 8px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: rgba(239,68,68,0.08);
+  border: 1px solid rgba(239,68,68,0.25);
+  border-radius: 8px;
+  font-size: 12px; color: #fca5a5;
+  font-family: var(--mono);
+}
+.voice-status.show { display: flex; }
+.voice-dots { display:flex; gap:3px; }
+.voice-dots span {
+  width:5px; height:5px; border-radius:50%; background:var(--red);
+  animation: bounce .6s infinite alternate;
+}
+.voice-dots span:nth-child(2){animation-delay:.15s}
+.voice-dots span:nth-child(3){animation-delay:.3s}
+@keyframes bounce { to{transform:scaleY(2.5)} }
+
+/* ── QUICK TAGS ── */
+.tags-row {
+  display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px 0;
+  scrollbar-width: none;
+}
+.tags-row::-webkit-scrollbar { display:none; }
+.qtag {
+  flex-shrink:0;
+  padding: 5px 12px; border-radius: 20px;
+  font-size: 11.5px; font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer; transition: all .15s;
+  font-family: var(--mono);
+}
+.qtag:hover, .qtag.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,229,255,0.08);
+}
+
+/* ── MAIN ── */
+.main { padding: 14px 16px 80px; }
+
+/* ── RESULTS INFO ── */
+.results-info {
+  font-size: 12px; color: var(--muted);
+  margin-bottom: 12px;
+  font-family: var(--mono);
+  display: flex; align-items:center; gap:8px;
+}
+.results-info .dot { width:6px;height:6px;border-radius:50%;background:var(--accent);flex-shrink:0; }
+
+/* ── EMPTY STATE ── */
+.empty {
+  text-align:center; padding:60px 20px;
+  display:none;
+}
+.empty-icon { font-size:48px; margin-bottom:12px; opacity:.4; }
+.empty-text { color:var(--muted); font-size:14px; }
+
+/* ── QA CARD ── */
+.qa-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  transition: border-color .2s, box-shadow .2s;
+  animation: slideIn .25s ease;
+}
+@keyframes slideIn {
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:none}
+}
+.qa-card:hover { border-color: rgba(0,229,255,0.3); }
+
+.qa-header {
+  padding: 13px 14px;
+  display: flex; align-items: flex-start; gap: 10px;
+  cursor: pointer;
+  -webkit-user-select: none; user-select: none;
+}
+.qa-tag {
+  flex-shrink: 0; margin-top:1px;
+  padding: 2px 8px; border-radius:6px;
+  font-size: 9.5px; font-weight:700;
+  font-family: var(--mono); letter-spacing:.5px;
+}
+.qa-q-text {
+  flex:1; font-size:13.5px; font-weight:600;
+  line-height:1.4; color:var(--text);
+}
+.qa-q-text mark {
+  background: rgba(0,229,255,0.25);
+  color: var(--accent);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.qa-toggle {
+  flex-shrink:0; margin-top:2px;
+  width:22px; height:22px;
+  border-radius:6px; background:var(--surface2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; color:var(--muted);
+  transition: transform .25s, background .2s;
+}
+.qa-card.open .qa-toggle { transform:rotate(180deg); background:rgba(0,229,255,0.1); color:var(--accent); }
+
+.qa-body {
+  max-height: 0; overflow:hidden;
+  transition: max-height .35s cubic-bezier(.4,0,.2,1);
+}
+.qa-card.open .qa-body { max-height: 1000px; }
+
+.qa-answer {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  font-size: 13px; line-height:1.7;
+  color: #b0c4de;
+}
+.qa-answer mark {
+  background: rgba(0,229,255,0.2); color:var(--accent);
+  border-radius:3px; padding:0 2px;
+}
+.qa-answer strong { color: #93c5fd; }
+.qa-answer code {
+  background: rgba(0,229,255,0.08);
+  border: 1px solid rgba(0,229,255,0.2);
+  padding: 1px 5px; border-radius:4px;
+  font-family: var(--mono); font-size:11.5px; color:var(--accent);
+}
+
+.code-block {
+  background: #0a0d14;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: var(--mono); font-size:11.5px; line-height:1.7;
+  color:#c9d1d9; overflow-x:auto;
+  margin: 8px 0; white-space:pre;
+}
+.kw{color:#ff7b72} .cl{color:#79c0ff} .st{color:#a5d6ff}
+.cm{color:#6e7681} .fn{color:#d2a8ff} .nm{color:#ffa657}
+
+/* ── CATEGORY GROUPS ── */
+.cat-group { margin-bottom: 18px; }
+.cat-label {
+  font-size:11px; font-weight:700; letter-spacing:1px;
+  color:var(--muted); font-family:var(--mono);
+  padding: 0 2px; margin-bottom:8px;
+  text-transform:uppercase;
+  display:flex; align-items:center; gap:8px;
+}
+.cat-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ── PRIORITY BADGE ── */
+.pri { display:inline-block; padding:1px 7px; border-radius:4px;
+  font-size:9px; font-weight:700; font-family:var(--mono); margin-left:6px; }
+.pri.must{background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.3);}
+.pri.should{background:rgba(245,158,11,.15);color:#fde68a;border:1px solid rgba(245,158,11,.3);}
+
+/* ── NO RESULTS ── */
+.no-results { display:none; text-align:center; padding:50px 20px; }
+.no-results .nr-icon { font-size:44px; margin-bottom:12px; }
+.no-results .nr-text { color:var(--muted); font-size:13px; line-height:1.6; }
+
+/* ── MOBILE FIXES ── */
+@media(max-width:480px){
+  .header { padding:12px 12px 10px; }
+  .title { font-size:14px; }
+  .main { padding:12px 12px 80px; }
+}
+
+/* ── FLOATING VOICE FAB (mobile) ── */
+.fab-voice {
+  position:fixed; bottom:24px; right:20px; z-index:100;
+  width:56px; height:56px; border-radius:18px;
+  background: linear-gradient(135deg, var(--accent2), #ff3d00);
+  border:none; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  font-size:24px; box-shadow:0 6px 24px rgba(255,107,53,.4);
+  transition: transform .15s;
+}
+.fab-voice:active { transform:scale(.94); }
+.fab-voice.listening {
+  background: linear-gradient(135deg, var(--red), #c0392b);
+  animation: fabPulse 1s infinite;
+}
+@keyframes fabPulse{
+  0%,100%{box-shadow:0 6px 24px rgba(239,68,68,.4)}
+  50%{box-shadow:0 6px 36px rgba(239,68,68,.7)}
+}
+
+/* Toast */
+.toast {
+  position:fixed; bottom:90px; left:50%; transform:translateX(-50%);
+  background:rgba(15,22,35,0.95); border:1px solid var(--border);
+  border-radius:10px; padding:9px 16px;
+  font-size:12.5px; color:var(--text); font-family:var(--mono);
+  white-space:nowrap; z-index:200;
+  transition:opacity .3s;
+  pointer-events:none;
+}
+.toast.hide { opacity:0; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <!-- localhost tip banner — only shows on file:// protocol -->
+  <div id="localTip" style="display:none;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);
+    border-radius:8px;padding:8px 12px;margin-bottom:10px;font-size:11.5px;color:#fde68a;
+    font-family:var(--mono);line-height:1.6;">
+    ⚠️ <strong>Mic permission keeps asking?</strong> Run over localhost for permanent permission:<br>
+    Open terminal → <code style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px;">python -m http.server 8080</code>
+    → open <code style="background:rgba(0,0,0,0.3);padding:1px 5px;border-radius:3px;">http://localhost:8080/mastertrust_smart_search.html</code>
+    <button onclick="document.getElementById('localTip').style.display='none'"
+      style="float:right;background:none;border:none;color:#f59e0b;cursor:pointer;font-size:14px;margin-top:-2px;">✕</button>
+  </div>
+
+  <div class="header-top">
+    <div class="logo-wrap">
+      <div class="logo">MT</div>
+      <div>
+        <div class="title"><span>Smart</span> Interview Search</div>
+        <div class="subtitle">Mastertrust · Backend · .NET · SQL</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div id="shortcutPill" style="opacity:0;transition:opacity .3s;background:rgba(0,229,255,0.1);
+        border:1px solid rgba(0,229,255,0.3);color:var(--accent);padding:3px 10px;
+        border-radius:12px;font-size:10.5px;font-family:var(--mono);white-space:nowrap;"></div>
+      <div class="count-badge" id="totalCount">— Q&amp;A</div>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input
+        class="search-input"
+        id="searchInput"
+        type="search"
+        placeholder="Search anything: async, JWT, index, SOLID…"
+        autocomplete="off"
+        spellcheck="false"
+      >
+      <button class="clear-btn" id="clearBtn" onclick="clearSearch()">✕</button>
+    </div>
+    <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Voice: Space or Ctrl+M">🎤</button>
+  </div>
+  <div style="font-size:10px;color:var(--muted);font-family:var(--mono);text-align:right;
+    margin-top:4px;padding-right:2px;">
+    Shortcut: <span style="background:var(--surface2);border:1px solid var(--border);
+    padding:1px 5px;border-radius:4px;color:#93c5fd;">Space</span>
+    &nbsp;or&nbsp;
+    <span style="background:var(--surface2);border:1px solid var(--border);
+    padding:1px 5px;border-radius:4px;color:#93c5fd;">Ctrl+M</span>
+    &nbsp;to toggle mic
+  </div>
+
+  <div class="voice-status" id="voiceStatus">
+    <div class="voice-dots"><span></span><span></span><span></span></div>
+    <span id="voiceText">Listening… speak now</span>
+  </div>
+</div>
+
+<!-- QUICK TAGS -->
+<div class="tags-row" id="tagsRow">
+  <div class="qtag" onclick="quickSearch(this,'async await')">⚡ async/await</div>
+  <div class="qtag" onclick="quickSearch(this,'dependency injection')">💉 DI</div>
+  <div class="qtag" onclick="quickSearch(this,'index clustered')">📑 Index</div>
+  <div class="qtag" onclick="quickSearch(this,'JWT authentication')">🔐 JWT</div>
+  <div class="qtag" onclick="quickSearch(this,'SOLID')">📐 SOLID</div>
+  <div class="qtag" onclick="quickSearch(this,'entity framework')">🔗 EF Core</div>
+  <div class="qtag" onclick="quickSearch(this,'transaction ACID')">💳 Transaction</div>
+  <div class="qtag" onclick="quickSearch(this,'middleware')">🔧 Middleware</div>
+  <div class="qtag" onclick="quickSearch(this,'oracle package cursor')">🟠 Oracle</div>
+  <div class="qtag" onclick="quickSearch(this,'git merge rebase')">🌿 Git</div>
+  <div class="qtag" onclick="quickSearch(this,'microservice CQRS')">🏗️ Architecture</div>
+  <div class="qtag" onclick="quickSearch(this,'window function CTE')">🪟 SQL Functions</div>
+  <div class="qtag" onclick="quickSearch(this,'deadlock')">☠️ Deadlock</div>
+  <div class="qtag" onclick="quickSearch(this,'stored procedure')">📋 SP vs Function</div>
+  <div class="qtag" onclick="quickSearch(this,'.NET 8')">🔷 .NET 8</div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="results-info" id="resultsInfo" style="display:none">
+    <div class="dot"></div>
+    <span id="resultsText"></span>
+  </div>
+
+  <div id="cardContainer"></div>
+
+  <div class="no-results" id="noResults">
+    <div class="nr-icon">🔍</div>
+    <div class="nr-text">No results found.<br>Try different keywords like <strong>async</strong>, <strong>index</strong>, <strong>JWT</strong></div>
+  </div>
+</div>
+
+<!-- FAB Voice Button (mobile) -->
+<button class="fab-voice" id="fabVoice" onclick="toggleVoice()" title="Voice Search">🎤</button>
+
+<!-- Voice keyword fallback panel (shown when voice fails) -->
+<div id="voiceKeyPanel" style="display:none;margin:0 16px 12px;padding:12px;
+  background:rgba(255,107,53,0.06);border:1px solid rgba(255,107,53,0.2);border-radius:12px;">
+</div>
+
+<!-- Voice error modal -->
+<div id="voiceErrModal" style="display:none;position:fixed;inset:0;z-index:999;
+  background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);
+  align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#0f1623;border:1px solid #ef4444;border-radius:16px;
+    padding:22px;max-width:360px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.6);">
+    <div id="voiceErrTitle" style="font-size:15px;font-weight:700;margin-bottom:8px;color:#fca5a5;"></div>
+    <div id="voiceErrFix" style="font-size:12.5px;color:#94a3b8;line-height:1.6;margin-bottom:14px;"></div>
+    <div style="font-size:11.5px;color:#64748b;margin-bottom:16px;font-family:var(--mono);
+      background:rgba(147,197,253,0.05);border:1px solid rgba(147,197,253,0.15);
+      border-radius:8px;padding:10px;">
+      💡 <strong style="color:#93c5fd">Best browser for voice:</strong> Google Chrome.<br>
+      In Chrome: allow mic when prompted → voice works instantly.
+    </div>
+    <button onclick="closeVoiceErr()"
+      style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);
+      color:#fca5a5;padding:10px 20px;border-radius:9px;font-size:13px;
+      font-weight:600;cursor:pointer;width:100%;font-family:var(--sans);">
+      Got it — use keyword buttons below ↓
+    </button>
+  </div>
+</div>
+
+<div class="toast hide" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// ALL Q&A DATA
+// ─────────────────────────────────────────────
+const QA = [
+
+  // ── C# CORE ──
+  {
+    id:1, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["async","await","task","async await","asynchronous","non-blocking","state machine","thread"],
+    q:"What is async/await and how does it work under the hood?",
+    a:`The <code>async</code> keyword marks a method as asynchronous. The compiler converts it into a <strong>state machine</strong>. When <code>await</code> is hit, the method suspends without blocking the thread, and returns control to the caller. When the awaited task completes, execution resumes from where it paused.\n\nThe method returns <code>Task</code> or <code>Task&lt;T&gt;</code> — never use <code>void</code> except for event handlers (can't be awaited).`,
+    code:`// ✅ Correct
+public async Task<Order> GetOrderAsync(int id, CancellationToken ct) {
+    var order = await _db.Orders.FindAsync(id, ct);
+    return order;
+}
+
+// ❌ WRONG — blocks thread, causes deadlock risk
+var order = GetOrderAsync(1).Result;`
+  },
+  {
+    id:2, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["async","await","deadlock","configureawait","sync context","wait","result","block"],
+    q:"What causes a deadlock with async/await? How to fix it?",
+    a:`<strong>Cause:</strong> Calling <code>.Result</code> or <code>.Wait()</code> on a Task inside a synchronous context blocks the thread. But the async continuation needs that same thread to resume → deadlock.\n\n<strong>Fix 1:</strong> Use <code>await</code> all the way up (preferred).\n<strong>Fix 2:</strong> Use <code>ConfigureAwait(false)</code> in library code — tells runtime NOT to capture the sync context, so continuation can run on any thread.`,
+    code:`// ✅ Library code — always use ConfigureAwait(false)
+public async Task<string> GetDataAsync() {
+    var result = await httpClient.GetStringAsync(url)
+        .ConfigureAwait(false); // no sync context capture
+    return result;
+}`
+  },
+  {
+    id:3, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["task","valuetask","task vs valuetask","async","performance","heap"],
+    q:"What is the difference between Task, Task<T>, and ValueTask?",
+    a:`<strong>Task</strong> — async operation with no return value.\n<strong>Task&lt;T&gt;</strong> — async operation that returns T.\n<strong>ValueTask</strong> — struct-based (no heap allocation) alternative. Use when the result is frequently available synchronously (e.g., cached data). Avoids the overhead of allocating a Task object on the heap every call.`,
+    code:`// Use ValueTask when result often available synchronously
+public ValueTask<Order> GetFromCacheAsync(int id) {
+    if (_cache.TryGetValue(id, out var order))
+        return ValueTask.FromResult(order); // no heap alloc
+    return new ValueTask<Order>(FetchFromDbAsync(id));
+}`
+  },
+  {
+    id:4, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["dependency injection","DI","what is dependency injection","inversion of control","IOC","container","constructor injection","why DI","benefits","loosely coupled"],
+    q:"What is Dependency Injection? Why do we use it?",
+    a:`<strong>Dependency Injection (DI)</strong> is a design pattern where a class receives its dependencies from outside rather than creating them internally. It is a form of <strong>Inversion of Control (IoC)</strong>.
+
+<strong>Without DI:</strong> <code>var svc = new OrderService(new SqlOrderRepository());</code> — tightly coupled, hard to test.
+
+<strong>With DI:</strong> The IoC container creates and injects <code>IOrderRepository</code> automatically. Your class just declares what it needs in the constructor.
+
+<strong>Benefits:</strong>
+• <strong>Loosely coupled</strong> — depend on abstractions, not concrete classes
+• <strong>Testable</strong> — swap real DB with mock in unit tests
+• <strong>Maintainable</strong> — change implementations without touching consumers
+• <strong>Managed lifetime</strong> — container handles object creation and disposal`,
+    code:`// Without DI — tightly coupled, can't unit test easily
+public class OrderService {
+    private SqlRepo _repo = new SqlRepo(); // hard dependency
+}
+
+// With DI — loosely coupled, fully testable
+public class OrderService {
+    private readonly IOrderRepository _repo;
+    public OrderService(IOrderRepository repo) { // injected!
+        _repo = repo;
+    }
+}
+
+// Register in Program.cs (.NET Core)
+builder.Services.AddScoped<IOrderRepository, SqlOrderRepository>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+// Container auto-injects IOrderRepository into OrderService`
+  },
+  {
+    id:44, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["dependency injection","DI lifetime","singleton","scoped","transient","lifetime","ioc","container","addsingleton","addscoped","addtransient","captive"],
+    q:"What are the 3 DI lifetimes? Singleton vs Scoped vs Transient?",
+    a:`<strong>Singleton:</strong> One instance for the entire app lifetime. Must be thread-safe. Use for: config, logger, HttpClient, cache.\n\n<strong>Scoped:</strong> One instance per HTTP request. Created at request start, disposed at end. Use for: DbContext, Unit of Work.\n\n<strong>Transient:</strong> New instance every time injected. Lightweight, stateless. Use for: validators, mappers.\n\n⚠️ <strong>Captive Dependency bug:</strong> Never inject a Scoped service into a Singleton — the Scoped service gets "captured" and lives forever. .NET throws an exception on startup if detected.`,
+    code:`// Program.cs
+builder.Services.AddSingleton<IConfig, AppConfig>();       // app lifetime
+builder.Services.AddScoped<IOrderService, OrderService>(); // per request
+builder.Services.AddTransient<IMapper, OrderMapper>();     // per inject`
+  },
+  {
+    id:5, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["abstract class","interface","abstract","inheritance","implement","contract","difference","when to use"],
+    q:"Abstract class vs Interface — differences and when to use which?",
+    a:`<strong>Abstract class:</strong> Can have fields, constructors, concrete methods, and state. Only single inheritance. Use when classes share a common base implementation ("is-a" relationship).\n\n<strong>Interface:</strong> Pure contract (C# 8+ allows default implementations). Supports multiple implementation. Use to define behaviors that unrelated classes can share ("can-do" relationship).\n\n<strong>Rule:</strong> "Is-a" → abstract class. "Can-do" → interface.`,
+    code:`// Interface — behavior contract
+public interface IPayable { Task PayAsync(decimal amount); }
+
+// Abstract class — shared base
+public abstract class Animal {
+    public string Name { get; set; } // shared state
+    public abstract void Speak();    // must override
+    public void Breathe() { ... }   // shared implementation
+}`
+  },
+  {
+    id:6, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["SOLID","single responsibility","open closed","liskov","interface segregation","dependency inversion","principles","OOP"],
+    q:"Explain SOLID principles with real examples",
+    a:`<strong>S – Single Responsibility:</strong> One class = one reason to change. <code>OrderService</code> handles orders — don't put email logic in it. Create <code>EmailService</code> separately.\n\n<strong>O – Open/Closed:</strong> Open for extension, closed for modification. Add new payment types by creating new classes implementing <code>IPaymentProcessor</code>, don't edit existing.\n\n<strong>L – Liskov Substitution:</strong> Subclasses must be substitutable for base. If <code>Bird.Fly()</code> exists, don't make <code>Penguin : Bird</code> — Penguin can't fly.\n\n<strong>I – Interface Segregation:</strong> Don't force classes to implement unused methods. Split <code>IWorker</code> into <code>IWorkable</code> and <code>IFeedable</code>.\n\n<strong>D – Dependency Inversion:</strong> Depend on abstractions. <code>OrderService</code> should take <code>IOrderRepository</code>, not <code>SqlOrderRepository</code>.`
+  },
+  {
+    id:7, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["ienumerable","iqueryable","ilist","linq","difference","deferred","execution","memory","database"],
+    q:"IEnumerable vs IQueryable — what's the difference? When to use each?",
+    a:`<strong>IEnumerable&lt;T&gt;:</strong> Filters data <strong>in memory</strong> (client-side). Data is loaded first, then filtered in C#. Use for in-memory collections.\n\n<strong>IQueryable&lt;T&gt;:</strong> Builds an expression tree and translates to SQL — filtering happens <strong>on the database</strong>. Always use with EF Core to avoid loading unnecessary rows.\n\n<strong>Deferred execution:</strong> LINQ queries don't execute when declared — only when iterated (ToList(), foreach, Count()). If you iterate twice, query runs twice.`,
+    code:`// ✅ IQueryable — filter on DB (1 row returned)
+var order = db.Orders.Where(o => o.Id == 5).FirstOrDefault();
+
+// ❌ IEnumerable — loads ALL orders into memory, then filters
+var order = db.Orders.AsEnumerable().Where(o => o.Id == 5).FirstOrDefault();`
+  },
+  {
+    id:8, cat:"C# Core", color:"#00e5ff", priority:"must",
+    tags:["value type","reference type","stack","heap","boxing","unboxing","struct","class","int","string"],
+    q:"Value types vs Reference types — explain with boxing/unboxing",
+    a:`<strong>Value types</strong> (int, double, struct, enum): Stored on the <strong>stack</strong>. Copied on assignment — independent copies. Automatically deallocated.\n\n<strong>Reference types</strong> (class, string, object, arrays): Stored on the <strong>heap</strong>. Assignment copies the <em>reference</em>, not the object. Managed by GC.\n\n<strong>Boxing:</strong> Wrapping a value type in an object (heap allocation). Costly. <strong>Unboxing:</strong> Extracting it back. Both are expensive — avoid in tight loops.`,
+    code:`int x = 42;
+object boxed = x;       // BOXING — heap allocation
+int unboxed = (int)boxed; // UNBOXING — cast required`
+  },
+  {
+    id:9, cat:"C# Core", color:"#00e5ff", priority:"should",
+    tags:["garbage collection","GC","gen 0","gen 1","gen 2","heap","memory","generation","LOH","idisposable","dispose","using"],
+    q:"How does Garbage Collection work in .NET? What are generations?",
+    a:`The .NET GC manages heap memory automatically in <strong>3 generations:</strong>\n\n<strong>Gen 0:</strong> Short-lived objects (local vars) — collected most frequently, very fast.\n<strong>Gen 1:</strong> Objects that survived Gen 0 — buffer between Gen 0 and 2.\n<strong>Gen 2:</strong> Long-lived objects (statics, singletons) — collected rarely, expensive.\n<strong>LOH (Large Object Heap):</strong> Objects > 85KB — collected with Gen 2.\n\nObjects that survive a collection are promoted to the next generation. Implement <code>IDisposable</code> for unmanaged resources (DB connections, file handles) — GC only handles managed memory.`
+  },
+  {
+    id:10, cat:"C# Core", color:"#00e5ff", priority:"should",
+    tags:["delegate","func","action","predicate","event","lambda","callback"],
+    q:"What is a delegate? Func vs Action vs Predicate vs Event?",
+    a:`A <strong>delegate</strong> is a type-safe function pointer — holds a reference to a method.\n\n<code>Func&lt;T, TResult&gt;</code> — takes T, returns TResult.\n<code>Action&lt;T&gt;</code> — takes T, returns void.\n<code>Predicate&lt;T&gt;</code> — takes T, returns bool.\n\n<strong>Event vs Delegate:</strong> Event is a delegate with <code>add</code>/<code>remove</code> accessors. Events can only be invoked from the declaring class — outside code can only subscribe/unsubscribe. Safer for pub/sub patterns.`,
+    code:`Func<int, string> f = x => x.ToString();      // returns value
+Action<string> log = msg => Console.Write(msg); // returns void
+Predicate<int> isEven = x => x % 2 == 0;       // returns bool`
+  },
+
+  // ── .NET 6/8 ──
+  {
+    id:11, cat:".NET 6 / 8", color:"#a855f7", priority:"must",
+    tags:[".net 6",".net 8","dotnet","difference","native aot","primary constructor","keyed di","frozen","timeprovider","version","new features","upgrade","minimal api"],
+    q:"What are the key differences between .NET 6 and .NET 8?",
+    a:`<strong>.NET 6 (LTS, Nov 2021):</strong> Unified platform. Introduced Minimal APIs, hot reload, global usings, file-scoped namespaces.\n\n<strong>.NET 8 (LTS, Nov 2023):</strong>\n• <strong>Native AOT</strong> — smaller binaries, faster startup, no JIT\n• <strong>Primary constructors for classes</strong> (not just records)\n• <strong>Keyed DI services</strong> — <code>AddKeyedSingleton("key")</code>\n• <strong>Frozen Collections</strong> — read-only, faster lookup\n• <strong>TimeProvider</strong> abstraction — easier unit testing of time-dependent code\n• <strong>IExceptionHandler</strong> interface — cleaner global error handling\n• ~20% raw performance improvement\n• Improved Minimal API route groups and filters`
+  },
+  {
+    id:12, cat:".NET 6 / 8", color:"#a855f7", priority:"must",
+    tags:["middleware","pipeline","use","run","map","custom middleware","request","httpcontext","order"],
+    q:"What is Middleware? How does the pipeline work? How to create custom middleware?",
+    a:`Middleware are components forming a <strong>chain/pipeline</strong> for HTTP requests. Each middleware calls <code>next()</code> to pass to the next component, or short-circuits.\n\n<strong>Order is critical:</strong> Exception handler first → Authentication before Authorization.\n\n<code>Use</code> — adds middleware that can call next.\n<code>Run</code> — terminal, never calls next.\n<code>Map</code> — branches pipeline by URL.`,
+    code:`// Custom middleware
+public class LoggingMiddleware {
+    private readonly RequestDelegate _next;
+    public LoggingMiddleware(RequestDelegate next) => _next = next;
+
+    public async Task InvokeAsync(HttpContext ctx) {
+        Console.WriteLine($"→ {ctx.Request.Path}");
+        await _next(ctx);   // call next in pipeline
+        Console.WriteLine($"← {ctx.Response.StatusCode}");
+    }
+}
+
+// Program.cs — ORDER MATTERS!
+app.UseExceptionHandler();  // 1st — catches all errors
+app.UseAuthentication();    // before Authorization
+app.UseAuthorization();
+app.UseMiddleware<LoggingMiddleware>();
+app.MapControllers();`
+  },
+  {
+    id:13, cat:".NET 6 / 8", color:"#a855f7", priority:"should",
+    tags:["ioptions","configuration","appsettings","options pattern","ioptionssnapshot","ioptionsmonitor","strongly typed","config"],
+    q:"How do you read configuration in .NET Core? IOptions vs IOptionsSnapshot vs IOptionsMonitor?",
+    a:`Use the <strong>Options pattern</strong> with <code>IOptions&lt;T&gt;</code> — strongly typed configuration mapped from appsettings.json.\n\n<code>IOptions&lt;T&gt;</code> — Singleton. Reads config once at startup. Doesn't reflect runtime changes.\n<code>IOptionsSnapshot&lt;T&gt;</code> — Scoped. Re-reads per request. Sees config file changes.\n<code>IOptionsMonitor&lt;T&gt;</code> — Singleton with <code>OnChange()</code> callback for reactive config updates.`,
+    code:`// appsettings.json: { "Db": { "ConnectionString": "..." } }
+public class DbSettings { public string ConnectionString { get; set; } }
+
+// Register
+builder.Services.Configure<DbSettings>(config.GetSection("Db"));
+
+// Use
+public class MyService(IOptions<DbSettings> opts) {
+    var conn = opts.Value.ConnectionString;
+}`
+  },
+
+  // ── WEB API ──
+  {
+    id:14, cat:"Web API", color:"#10b981", priority:"must",
+    tags:["JWT","json web token","authentication","bearer","token","auth","stateless","claims","header payload signature","refresh token","login"],
+    q:"How does JWT authentication work in .NET APIs?",
+    a:`JWT = JSON Web Token. Structure: <strong>Header</strong> (algorithm + type) + <strong>Payload</strong> (claims: userId, role, exp) + <strong>Signature</strong> (HMAC-SHA256 of header+payload with secret key). All Base64-encoded, joined by dots.\n\nClient sends <code>Authorization: Bearer &lt;token&gt;</code>. Server validates the <strong>signature locally — no DB lookup needed</strong>. That's what makes it stateless and scalable across microservices.\n\n<strong>Refresh Token pattern:</strong> Access token = short-lived (15 min). Refresh token = long-lived, stored in DB, can be revoked. When access token expires, use refresh token to get a new one.`,
+    code:`// Validate JWT in .NET 8
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(opts => {
+        opts.TokenValidationParameters = new() {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(config["Jwt:Secret"]))
+        };
+    });`
+  },
+  {
+    id:15, cat:"Web API", color:"#10b981", priority:"must",
+    tags:["put","patch","post","get","delete","http","REST","restful","idempotent","status code","verb","method"],
+    q:"HTTP Methods — PUT vs PATCH vs POST? What is idempotency?",
+    a:`<strong>GET</strong> — Read. Idempotent. No body.\n<strong>POST</strong> — Create. NOT idempotent (each call creates new resource).\n<strong>PUT</strong> — Full replacement. Idempotent. Send entire object.\n<strong>PATCH</strong> — Partial update. Idempotent. Send only changed fields.\n<strong>DELETE</strong> — Remove. Idempotent.\n\n<strong>Idempotent</strong> = calling the same operation N times produces the same result as calling it once. Critical for financial APIs — if order placement is called twice due to network retry, only one order should be placed.`
+  },
+  {
+    id:16, cat:"Web API", color:"#10b981", priority:"must",
+    tags:["exception handling","global error","iexceptionhandler","problemdetails","middleware","error","try catch","500"],
+    q:"How do you handle exceptions globally in .NET Web API?",
+    a:`<strong>.NET 8 way:</strong> Implement <code>IExceptionHandler</code> interface — register with <code>services.AddExceptionHandler&lt;GlobalHandler&gt;()</code> + <code>app.UseExceptionHandler()</code>.\n\nAlways return <code>ProblemDetails</code> (RFC 7807 standard) — consistent error format with <code>type</code>, <code>title</code>, <code>status</code>, <code>detail</code>. Never expose stack traces in production.`,
+    code:`// .NET 8
+public class GlobalExceptionHandler : IExceptionHandler {
+    public async ValueTask<bool> TryHandleAsync(
+        HttpContext ctx, Exception ex, CancellationToken ct) {
+        ctx.Response.StatusCode = ex switch {
+            NotFoundException => 404,
+            ValidationException => 422,
+            _ => 500
+        };
+        await ctx.Response.WriteAsJsonAsync(new ProblemDetails {
+            Title = "An error occurred",
+            Detail = ex.Message,
+            Status = ctx.Response.StatusCode
+        }, ct);
+        return true; // handled
+    }
+}`
+  },
+  {
+    id:17, cat:"Web API", color:"#10b981", priority:"should",
+    tags:["api versioning","version","url path","query string","header","v1","v2","breaking change"],
+    q:"How do you implement API versioning?",
+    a:`Three strategies:\n<strong>URL path</strong> — <code>/api/v1/orders</code> (most visible, recommended)\n<strong>Query string</strong> — <code>/api/orders?api-version=1.0</code>\n<strong>HTTP Header</strong> — <code>X-API-Version: 1.0</code> (clean URLs)\n\nUse <code>Asp.Versioning.Mvc</code> NuGet package. Decorate: <code>[ApiVersion("1.0")]</code> on controller. Always version from day one in financial systems — breaking changes in order APIs = money loss.`,
+    code:`[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
+public class OrdersController : ControllerBase { ... }
+
+[ApiVersion("2.0")]
+[Route("api/v{version:apiVersion}/[controller]")]
+public class OrdersV2Controller : ControllerBase { ... }`
+  },
+  {
+    id:18, cat:"Web API", color:"#10b981", priority:"should",
+    tags:["rate limiting","throttle","too many requests","429","polly","resilience","circuit breaker","retry","bulkhead"],
+    q:"What is Rate Limiting? What is Polly?",
+    a:`<strong>Rate Limiting (.NET 7+):</strong> Built-in via <code>Microsoft.AspNetCore.RateLimiting</code>. Policies: Fixed Window, Sliding Window, Token Bucket, Concurrency. Critical for trading APIs — prevent abuse of order placement. Register: <code>AddRateLimiter()</code>, apply: <code>[EnableRateLimiting("policy")]</code>.\n\n<strong>Polly</strong> is a resilience library providing:\n• <strong>Retry</strong> — auto-retry with exponential backoff\n• <strong>Circuit Breaker</strong> — stop calling a failing service after X failures\n• <strong>Timeout</strong> — don't wait forever\n• <strong>Fallback</strong> — return default if all fails\n\nEssential for trading APIs calling NSE/BSE exchange APIs — if exchange is down, circuit breaker prevents cascading failures.`
+  },
+
+  // ── MS SQL ──
+  {
+    id:19, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["clustered index","non clustered index","index","b-tree","primary key","covering index","performance","table scan","index seek","key lookup"],
+    q:"What is the difference between Clustered and Non-Clustered Index?",
+    a:`<strong>Clustered Index:</strong> Physically reorders the actual table data by the index key. Only <strong>one per table</strong> (data can only be sorted one way). Default on Primary Key. The table IS the index.\n\n<strong>Non-Clustered Index:</strong> Separate B-tree with the index key + a <strong>pointer (row locator)</strong> to the actual data row. Can have <strong>many per table</strong> (up to 999). When used, SQL Server first finds the pointer, then does a "key lookup" to fetch data.\n\n<strong>Covering Index:</strong> Non-clustered index that includes all columns a query needs via <code>INCLUDE</code> clause — no key lookup needed. Fastest.`,
+    code:`-- Covering index: no key lookup needed
+CREATE NONCLUSTERED INDEX IX_Orders_UserId
+ON Orders (UserId)
+INCLUDE (Amount, OrderDate, Status);
+
+-- Check if index is used: look for Index Seek in Execution Plan
+-- Table Scan = BAD (no index used), Index Seek = GOOD`
+  },
+  {
+    id:20, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["transaction","ACID","atomicity","consistency","isolation","durability","begin transaction","commit","rollback","financial","money"],
+    q:"What are Transactions and ACID properties?",
+    a:`<strong>A – Atomicity:</strong> All operations succeed or all roll back. No partial commits. (Debit + Credit must both succeed or neither happens.)\n\n<strong>C – Consistency:</strong> DB moves from one valid state to another. All constraints/rules are maintained.\n\n<strong>I – Isolation:</strong> Concurrent transactions don't see each other's intermediate state. Levels: Read Uncommitted, Read Committed (default), Repeatable Read, Serializable.\n\n<strong>D – Durability:</strong> Committed data survives crashes — written to disk/WAL log.`,
+    code:`BEGIN TRANSACTION;
+  UPDATE Accounts SET Balance -= 1000 WHERE Id = 1;
+  UPDATE Accounts SET Balance += 1000 WHERE Id = 2;
+  -- If any error occurs:
+  IF @@ERROR <> 0
+    ROLLBACK TRANSACTION;
+  ELSE
+    COMMIT TRANSACTION;`
+  },
+  {
+    id:21, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["stored procedure","function","SP","procedure","difference","scalar","table valued","DML","return value","exec"],
+    q:"Stored Procedure vs Function — key differences?",
+    a:`<strong>Stored Procedure:</strong> Can modify data (INSERT/UPDATE/DELETE), use transactions, return multiple result sets, use output parameters. Called with <code>EXEC</code>. Can have side effects.\n\n<strong>Function:</strong> Must return a value or table. Cannot modify state (no DML in scalar functions). Can be used inline in <code>SELECT</code> statement. Two types: Scalar (returns single value) and Table-Valued (returns table, usable in FROM clause).`,
+    code:`-- Scalar Function (used in SELECT)
+CREATE FUNCTION dbo.GetOrderTotal(@userId INT)
+RETURNS DECIMAL AS BEGIN
+    RETURN (SELECT SUM(Amount) FROM Orders WHERE UserId = @userId)
+END
+
+-- Usage in query
+SELECT UserId, dbo.GetOrderTotal(UserId) AS Total FROM Users;
+
+-- Stored Procedure (can modify data)
+CREATE PROCEDURE PlaceOrder @userId INT, @amount DECIMAL AS BEGIN
+    INSERT INTO Orders(UserId, Amount) VALUES(@userId, @amount)
+END`
+  },
+  {
+    id:22, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["deadlock","lock","locking","transaction","1205","blocking","kill","victim","prevent","nolock","mvcc"],
+    q:"What is a SQL Deadlock? How to detect and prevent it?",
+    a:`<strong>Deadlock:</strong> Transaction A holds a lock on Table1 and waits for Table2. Transaction B holds Table2 and waits for Table1. Neither can proceed.\n\nSQL Server's <strong>lock monitor auto-detects</strong> and kills the "victim" (lower cost transaction) with error 1205.\n\n<strong>Prevention:</strong>\n1. Access tables in consistent order across all transactions\n2. Keep transactions as short as possible\n3. Add proper indexes (reduces lock duration)\n4. Use <code>WITH (NOLOCK)</code> for non-critical reads (allows dirty reads)\n5. Enable <code>READ_COMMITTED_SNAPSHOT</code> isolation (MVCC — readers don't block writers)`
+  },
+  {
+    id:23, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["window function","row_number","rank","dense_rank","lag","lead","over","partition by","order by","running total","analytic"],
+    q:"What are Window Functions? ROW_NUMBER vs RANK vs DENSE_RANK?",
+    a:`Window functions perform calculations <strong>across a set of rows related to the current row</strong> without collapsing them (unlike GROUP BY). Defined with <code>OVER(PARTITION BY ... ORDER BY ...)</code>.\n\n<strong>ROW_NUMBER()</strong> — Unique sequential number, no ties.\n<strong>RANK()</strong> — Ties get the same rank, next rank is skipped (1,1,3).\n<strong>DENSE_RANK()</strong> — Ties get the same rank, no skip (1,1,2).\n<strong>LAG(col,n)</strong> — Value from N rows before.\n<strong>LEAD(col,n)</strong> — Value from N rows after.`,
+    code:`SELECT UserId, OrderId, Amount,
+    ROW_NUMBER() OVER(PARTITION BY UserId ORDER BY Amount DESC) AS RowNum,
+    RANK()       OVER(PARTITION BY UserId ORDER BY Amount DESC) AS Rnk,
+    DENSE_RANK() OVER(PARTITION BY UserId ORDER BY Amount DESC) AS DenseRnk,
+    SUM(Amount)  OVER(PARTITION BY UserId)                     AS UserTotal,
+    LAG(Amount, 1, 0) OVER(ORDER BY OrderDate)                 AS PrevAmount
+FROM Orders;`
+  },
+  {
+    id:24, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["CTE","common table expression","WITH","recursive","subquery","readable","temporary"],
+    q:"What is a CTE (Common Table Expression) and when to use it?",
+    a:`A CTE is a <strong>named temporary result set</strong> defined with the <code>WITH</code> keyword, usable in the same query. Not stored — exists only for that query.\n\n<strong>Benefits:</strong> More readable than nested subqueries, can be referenced multiple times in the query, supports recursion for hierarchical data (org charts, category trees).`,
+    code:`-- CTE example
+WITH TopTraders AS (
+    SELECT UserId, SUM(TradeValue) AS Total
+    FROM Trades
+    GROUP BY UserId
+    HAVING SUM(TradeValue) > 100000
+)
+SELECT u.Name, t.Total
+FROM TopTraders t
+JOIN Users u ON u.Id = t.UserId
+ORDER BY t.Total DESC;
+
+-- Recursive CTE (org chart)
+WITH OrgChart AS (
+    SELECT Id, Name, ManagerId FROM Employees WHERE ManagerId IS NULL -- root
+    UNION ALL
+    SELECT e.Id, e.Name, e.ManagerId FROM Employees e
+    JOIN OrgChart o ON e.ManagerId = o.Id -- recursive
+)
+SELECT * FROM OrgChart;`
+  },
+  {
+    id:25, cat:"MS SQL", color:"#f59e0b", priority:"must",
+    tags:["join","inner join","left join","right join","full outer join","cross join","difference"],
+    q:"Types of SQL JOINs — explain with differences",
+    a:`<strong>INNER JOIN</strong> — Returns only rows that have matching values in BOTH tables.\n<strong>LEFT JOIN</strong> — All rows from LEFT table + matching rows from right. NULL where no match.\n<strong>RIGHT JOIN</strong> — All rows from RIGHT table + matching rows from left. NULL where no match.\n<strong>FULL OUTER JOIN</strong> — All rows from both tables. NULL where no match on either side.\n<strong>CROSS JOIN</strong> — Cartesian product. Every row from left × every row from right. No ON condition.`,
+    code:`-- INNER: only matched users with orders
+SELECT u.Name, o.Amount FROM Users u
+INNER JOIN Orders o ON u.Id = o.UserId;
+
+-- LEFT: all users, even those with no orders
+SELECT u.Name, o.Amount FROM Users u
+LEFT JOIN Orders o ON u.Id = o.UserId;
+-- (o.Amount will be NULL if user has no orders)`
+  },
+  {
+    id:26, cat:"MS SQL", color:"#f59e0b", priority:"should",
+    tags:["delete","truncate","drop","difference","rollback","identity","trigger","reset"],
+    q:"DELETE vs TRUNCATE vs DROP — differences?",
+    a:`<strong>DELETE:</strong> Removes rows one by one. Logs each deletion. Can use WHERE. Can be rolled back. Fires DELETE triggers. Doesn't reset identity.\n\n<strong>TRUNCATE:</strong> Removes all rows at once. Minimal logging (faster). Cannot use WHERE. Resets IDENTITY counter. Does NOT fire row-level triggers. Cannot be rolled back in some isolation levels.\n\n<strong>DROP:</strong> Removes the entire table structure + all data permanently. Cannot be rolled back.`
+  },
+  {
+    id:27, cat:"MS SQL", color:"#f59e0b", priority:"should",
+    tags:["normalization","1NF","2NF","3NF","first normal form","second normal form","third normal form","database design"],
+    q:"What is Database Normalization? Explain 1NF, 2NF, 3NF.",
+    a:`<strong>1NF (First Normal Form):</strong> Each column has atomic (single) values. No repeating groups. Each row is unique.\n\n<strong>2NF (Second Normal Form):</strong> 1NF + no partial dependency. Every non-key column must depend on the <em>whole</em> primary key (matters for composite keys).\n\n<strong>3NF (Third Normal Form):</strong> 2NF + no transitive dependency. Non-key columns must not depend on other non-key columns — only on the primary key.`
+  },
+  {
+    id:28, cat:"MS SQL", color:"#f59e0b", priority:"should",
+    tags:["where","having","group by","filter","aggregate","difference","sum","count"],
+    q:"What is the difference between WHERE and HAVING?",
+    a:`<strong>WHERE</strong> — Filters rows <em>before</em> grouping. Works on individual row column values. Cannot use aggregate functions.\n\n<strong>HAVING</strong> — Filters groups <em>after</em> GROUP BY. Works on aggregated values like SUM, COUNT, AVG.\n\nSimple rule: If you need to filter on an aggregate result → use HAVING. Otherwise → use WHERE.`,
+    code:`SELECT UserId, SUM(Amount) AS Total
+FROM Orders
+WHERE Status = 'Completed'     -- filter rows BEFORE grouping
+GROUP BY UserId
+HAVING SUM(Amount) > 50000;    -- filter groups AFTER grouping`
+  },
+
+  // ── EF CORE ──
+  {
+    id:29, cat:"EF Core", color:"#10b981", priority:"must",
+    tags:["n+1","n+1 problem","include","eager loading","lazy loading","explicit loading","entity framework","EF core","navigation property"],
+    q:"What is the N+1 problem in EF Core? How to fix it?",
+    a:`<strong>N+1 Problem:</strong> You load N orders (1 query), then for each order you access <code>order.User</code> — EF fires 1 query per order = N+1 total queries. Devastating for performance with large data sets.\n\n<strong>Fix:</strong> Use <strong>Eager Loading</strong> with <code>.Include()</code> — EF generates a single JOIN query loading orders and users together.\n\n<strong>Lazy Loading</strong> causes N+1 silently — disable in APIs: <code>UseLazyLoadingProxies(false)</code>.`,
+    code:`// ❌ N+1 Problem (with lazy loading)
+var orders = db.Orders.ToList();    // Query 1
+foreach (var o in orders) {
+    Console.Write(o.User.Name);     // +1 query PER order!
+}
+
+// ✅ Fix: Eager Loading with Include
+var orders = db.Orders
+    .Include(o => o.User)           // Single JOIN query
+    .Include(o => o.Items)          // Load related items too
+    .ToList();`
+  },
+  {
+    id:30, cat:"EF Core", color:"#10b981", priority:"must",
+    tags:["dbcontext","ef core","entity framework","code first","database first","migration","scaffold","scoped"],
+    q:"What is DbContext? Code First vs Database First?",
+    a:`<code>DbContext</code> is the main EF Core class — represents a session with the database. It's a <strong>Unit of Work + Repository combined</strong>. Tracks changes to entities, manages connections.\n\n<strong>Lifetime:</strong> Always register as <strong>Scoped</strong> (per HTTP request). Not thread-safe — never Singleton.\n\n<strong>Code First:</strong> Define C# model classes → EF generates DB via migrations. Best for new projects.\n<strong>Database First:</strong> Start with existing DB → scaffold C# classes with <code>Scaffold-DbContext</code>. Best when DB already exists.`,
+    code:`// Register
+builder.Services.AddDbContext<AppDbContext>(opts =>
+    opts.UseSqlServer(config.GetConnectionString("Default")));
+
+// Migration commands
+// dotnet ef migrations add InitialCreate
+// dotnet ef database update`
+  },
+  {
+    id:31, cat:"EF Core", color:"#10b981", priority:"should",
+    tags:["raw sql","fromsqlraw","executesqlraw","stored procedure","ef core","dapper","parameterized","sql injection"],
+    q:"How do you execute raw SQL or stored procedures in EF Core?",
+    a:`For queries returning entities: <code>db.Orders.FromSqlRaw("SELECT * FROM Orders WHERE UserId = {0}", userId)</code>.\nFor non-query operations: <code>db.Database.ExecuteSqlRawAsync("UPDATE...")</code>.\nFor stored procedures: <code>db.Orders.FromSqlRaw("EXEC GetUserOrders @p0", userId)</code>.\n\nAlways use parameterized queries (the <code>{0}</code> syntax or <code>SqlParameter</code>) to prevent SQL injection. EF Core handles parameterization automatically with these methods.`
+  },
+
+  // ── ORACLE ──
+  {
+    id:32, cat:"Oracle", color:"#ff6b35", priority:"should",
+    tags:["oracle","package","package spec","package body","procedure","function","pl/sql","encapsulation"],
+    q:"What is an Oracle Package? How is it different from a standalone procedure?",
+    a:`A <strong>Package</strong> groups related procedures, functions, variables, and cursors. Two parts:\n<strong>Spec</strong> (header) — public interface visible to outside.\n<strong>Body</strong> — implementation (private logic).\n\nThink of it like a C# class with public interface + private implementation.\n\n<strong>Benefits over standalone procedure:</strong> Encapsulation, overloading (same procedure name, different params), package-level variables persist for the session, and the entire package is loaded into memory on first call — faster for subsequent calls.`,
+    code:`-- Package Spec (Public Interface)
+CREATE OR REPLACE PACKAGE order_pkg AS
+    PROCEDURE place_order(p_uid IN NUMBER, p_amount IN NUMBER);
+    FUNCTION get_balance(p_uid IN NUMBER) RETURN NUMBER;
+END order_pkg;
+
+-- Package Body (Implementation)
+CREATE OR REPLACE PACKAGE BODY order_pkg AS
+    PROCEDURE place_order(p_uid IN NUMBER, p_amount IN NUMBER) IS
+    BEGIN
+        INSERT INTO Orders(UserId, Amount) VALUES(p_uid, p_amount);
+        COMMIT;
+    END;
+END order_pkg;
+
+-- Call it
+EXEC order_pkg.place_order(101, 5000);`
+  },
+  {
+    id:33, cat:"Oracle", color:"#ff6b35", priority:"should",
+    tags:["cursor","implicit cursor","explicit cursor","oracle","pl/sql","fetch","open","close","loop","sql%rowcount","sql%found"],
+    q:"What are Cursors in Oracle? Implicit vs Explicit?",
+    a:`<strong>Implicit Cursor:</strong> Auto-created by Oracle for every SELECT/DML. Use <code>SQL%ROWCOUNT</code>, <code>SQL%FOUND</code>, <code>SQL%NOTFOUND</code> to check results. No OPEN/FETCH/CLOSE needed.\n\n<strong>Explicit Cursor:</strong> Manually declared for multi-row queries. Life cycle: DECLARE → OPEN → FETCH (in loop) → CLOSE. More control, can be parameterized.`,
+    code:`DECLARE
+    CURSOR c_orders IS SELECT OrderId, Amount FROM Orders WHERE Status='Pending';
+    v_id   Orders.OrderId%TYPE;
+    v_amt  Orders.Amount%TYPE;
+BEGIN
+    OPEN c_orders;
+    LOOP
+        FETCH c_orders INTO v_id, v_amt;
+        EXIT WHEN c_orders%NOTFOUND;  -- exit when no more rows
+        DBMS_OUTPUT.PUT_LINE(v_id || ' - ' || v_amt);
+    END LOOP;
+    CLOSE c_orders;
+END;`
+  },
+  {
+    id:34, cat:"Oracle", color:"#ff6b35", priority:"should",
+    tags:["oracle","sql server","difference","syntax","identity","sequence","rownum","nvl","isnull","concat","top","fetch first"],
+    q:"Key syntax differences between Oracle and MS SQL Server",
+    a:`<strong>Auto-increment:</strong> SQL Server uses <code>IDENTITY(1,1)</code>. Oracle uses <code>SEQUENCE</code> + trigger or <code>GENERATED AS IDENTITY</code>.\n<strong>Top N rows:</strong> SQL Server: <code>SELECT TOP 10</code>. Oracle: <code>FETCH FIRST 10 ROWS ONLY</code> or <code>WHERE ROWNUM &lt;= 10</code>.\n<strong>String concat:</strong> SQL Server: <code>+</code>. Oracle: <code>||</code>.\n<strong>NULL handling:</strong> SQL Server: <code>ISNULL(col, 0)</code>. Oracle: <code>NVL(col, 0)</code>.\n<strong>Dual table:</strong> Oracle needs <code>SELECT 1 FROM DUAL</code>. SQL Server: <code>SELECT 1</code>.\n<strong>Case sensitivity:</strong> Oracle is case-sensitive for data by default. SQL Server is not.`
+  },
+
+  // ── ARCHITECTURE ──
+  {
+    id:35, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["repository pattern","unit of work","repository","data access","abstraction","mock","interface","IRepository","IUnitOfWork"],
+    q:"What is the Repository pattern and Unit of Work pattern?",
+    a:`<strong>Repository pattern:</strong> Abstracts data access behind an interface. Your service talks to <code>IOrderRepository</code>, not directly to <code>DbContext</code>. Benefits: easy to mock in unit tests, swap DB without changing business logic, centralized query logic.\n\n<strong>Unit of Work:</strong> Wraps multiple repository operations in a single transaction. <code>IUnitOfWork.SaveChangesAsync()</code> commits all changes atomically — prevents partial saves.`,
+    code:`public interface IUnitOfWork {
+    IOrderRepository Orders { get; }
+    IUserRepository Users { get; }
+    Task<int> SaveChangesAsync();
+}
+
+// Service uses UoW
+public class OrderService(IUnitOfWork uow) {
+    public async Task PlaceOrderAsync(Order order) {
+        await uow.Orders.AddAsync(order);
+        await uow.Users.UpdateBalanceAsync(order.UserId, order.Amount);
+        await uow.SaveChangesAsync(); // single transaction
+    }
+}`
+  },
+  {
+    id:36, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["CQRS","command","query","mediatr","command query responsibility","segregation","read model","write model"],
+    q:"What is CQRS pattern? When to use it?",
+    a:`<strong>Command Query Responsibility Segregation</strong> — separate models for reads and writes.\n\n<strong>Commands</strong> — change state, return nothing (or just an ID). E.g., <code>PlaceOrderCommand</code>.\n<strong>Queries</strong> — return data, never modify state. E.g., <code>GetOrderHistoryQuery</code>.\n\n<strong>Benefits:</strong> Read model can be optimized differently (denormalized, cached). Write model can enforce strict validation. Can use separate DBs.\n\nIn .NET, typically implemented with <strong>MediatR</strong> library.`,
+    code:`// Command (write side)
+public record PlaceOrderCommand(int UserId, decimal Amount) : IRequest<int>;
+
+public class PlaceOrderHandler(IUnitOfWork uow) : IRequestHandler<PlaceOrderCommand, int> {
+    public async Task<int> Handle(PlaceOrderCommand cmd, CancellationToken ct) {
+        var order = new Order { UserId = cmd.UserId, Amount = cmd.Amount };
+        await uow.Orders.AddAsync(order);
+        await uow.SaveChangesAsync();
+        return order.Id;
+    }
+}
+
+// Query (read side — can use raw SQL for performance)
+public record GetOrderHistoryQuery(int UserId) : IRequest<List<OrderDto>>;`
+  },
+  {
+    id:37, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["microservice","monolith","microservices","architecture","decompose","service","docker","kubernetes","api gateway","scaling"],
+    q:"Microservices vs Monolith — when to use which?",
+    a:`<strong>Monolith:</strong> Single deployable unit. Simpler to develop, debug, deploy. Good for small teams and early stage. Cons: must scale everything together, single point of failure.\n\n<strong>Microservices:</strong> Each service is independent — own DB, deployment, tech stack. Can scale only the service under load (e.g., order service during market open). Resilient — one service fails, others work. Cons: complex infrastructure, network latency, distributed transactions are hard.\n\n<strong>For Mastertrust:</strong> Order service, User service, Trading engine, Notification service — each can scale independently during peak market hours.`
+  },
+  {
+    id:38, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["message queue","rabbitmq","kafka","event","async","decoupled","publisher","subscriber","consumer","broker","topic"],
+    q:"RabbitMQ vs Kafka — what is the difference?",
+    a:`<strong>RabbitMQ:</strong> Traditional message broker. Push-based. Messages deleted after consumed. Good for task queues, RPC-style messaging. Supports complex routing (exchanges, bindings).\n\n<strong>Kafka:</strong> Event streaming platform. Pull-based. Messages retained for configurable period — consumers can replay events. Excellent for event sourcing, audit trails, real-time analytics, high throughput.\n\n<strong>For Mastertrust:</strong> Kafka fits perfectly — trade events can be replayed for audit, regulatory compliance, and feeding multiple consumers (reporting, notifications, ledger) from the same stream.`
+  },
+  {
+    id:39, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["design pattern","singleton","factory","strategy","observer","decorator","builder","pattern"],
+    q:"Design Patterns — Singleton, Factory, Strategy, Observer, Decorator",
+    a:`<strong>Singleton:</strong> One instance per app. In .NET DI: <code>AddSingleton</code>. E.g., config, logger.\n\n<strong>Factory:</strong> Creates objects without exposing creation logic. E.g., <code>IPaymentProcessorFactory.Create("UPI")</code>.\n\n<strong>Strategy:</strong> Swappable algorithms at runtime. E.g., different trade matching strategies (FIFO, Pro-Rata).\n\n<strong>Observer:</strong> Pub/sub. When order placed → notify multiple subscribers (email, SMS, ledger) independently.\n\n<strong>Decorator:</strong> Adds behavior without modifying class. E.g., caching decorator for a repository — wraps the real repo, returns cached data if available.`
+  },
+  {
+    id:40, cat:"Architecture", color:"#a855f7", priority:"should",
+    tags:["idempotency","idempotent","financial","order","retry","duplicate","key","request id"],
+    q:"What is Idempotency and why is it critical in financial systems?",
+    a:`<strong>Idempotency</strong> = calling the same operation N times produces the same result as calling it once.\n\n<strong>Why critical in trading:</strong> If "Place Order" API is called twice due to network retry or client-side error, only ONE order should be placed — not two.\n\n<strong>Implementation:</strong> Client sends a unique <code>Idempotency-Key</code> header. Server checks if that key exists in DB. If YES → return the cached response (don't re-execute). If NO → process the request, store the key + response in DB.`,
+    code:`// Check idempotency key before processing
+var existing = await _db.IdempotencyKeys.FindAsync(request.IdempotencyKey);
+if (existing != null)
+    return existing.CachedResponse; // return same result
+
+// Process and store
+var result = await _orderService.PlaceOrderAsync(request);
+_db.IdempotencyKeys.Add(new() { Key = request.IdempotencyKey, Response = result });
+await _db.SaveChangesAsync();
+return result;`
+  },
+
+  // ── GIT ──
+  {
+    id:41, cat:"Git", color:"#10b981", priority:"should",
+    tags:["git","merge","rebase","difference","history","linear","merge commit","branch","rewrite"],
+    q:"git merge vs git rebase — what is the difference?",
+    a:`<strong>git merge:</strong> Combines two branches by creating a new <strong>merge commit</strong>. Preserves full history including branch structure. Non-destructive. Use when merging to <code>main</code>/shared branches.\n\n<strong>git rebase:</strong> Moves your branch commits <strong>on top of</strong> another branch — rewrites commit history to create a linear, clean timeline. No merge commit. Use for feature branches before merging.\n\n⚠️ <strong>Golden Rule:</strong> Never rebase shared/public branches — it rewrites history for all other developers.`,
+    code:`# Rebase feature branch onto develop
+git checkout feature/order-api
+git rebase origin/develop  # clean linear history
+
+# Merge into main (preserves history)
+git checkout main
+git merge develop`
+  },
+  {
+    id:42, cat:"Git", color:"#10b981", priority:"should",
+    tags:["git stash","stash","cherry pick","reset","hard reset","soft reset","git commands","blame","diff"],
+    q:"What is git stash? What are other essential git commands?",
+    a:`<strong>git stash</strong> — Temporarily saves uncommitted changes so you can switch branches without committing half-done work.\n<code>git stash</code> — save. <code>git stash pop</code> — restore and remove. <code>git stash list</code> — see all stashes.\n\n<strong>Other essentials:</strong>\n<code>git cherry-pick &lt;hash&gt;</code> — Apply specific commit to current branch.\n<code>git reset --soft HEAD~1</code> — Undo last commit, keep changes staged.\n<code>git reset --hard HEAD~1</code> — Undo last commit AND discard all changes.\n<code>git blame &lt;file&gt;</code> — See who changed each line.\n<code>git log --oneline --graph --all</code> — Visual branch tree.`
+  },
+  {
+    id:43, cat:"Git", color:"#10b981", priority:"should",
+    tags:["pull request","PR","code review","bitbucket","merge conflict","workflow","branch strategy","gitflow"],
+    q:"Walk me through your PR workflow and how you resolve merge conflicts",
+    a:`<strong>PR Workflow:</strong>\n1. Create feature branch from <code>develop</code>\n2. Write code, commit with meaningful messages (e.g., <code>feat(orders): add idempotency validation</code>)\n3. Push and open Pull Request on Bitbucket\n4. Add reviewers, fill PR description\n5. CI pipeline runs (build + tests)\n6. Address reviewer comments with new commits\n7. After approval + green CI → merge (squash merge for clean history)\n8. Delete feature branch\n\n<strong>Resolve Merge Conflict:</strong>\n1. <code>git fetch</code> then <code>git rebase origin/develop</code>\n2. Open conflicted files — look for <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> markers\n3. Keep correct code, delete markers\n4. <code>git add &lt;file&gt;</code> → <code>git rebase --continue</code>`
+  },
+];
+
+// ─────────────────────────────────────────────
+// VOICE SEARCH — Brave/Chrome compatible
+// ─────────────────────────────────────────────
+let recognition = null;
+let isListening = false;
+
+const VOICE_ERRORS = {
+  'not-allowed':   { msg: 'Microphone permission denied', fix: 'Click the 🔒 padlock in Chrome address bar → Site settings → Microphone → Allow. Then reload.' },
+  'network':       { msg: 'Speech network error', fix: 'Chrome needs internet to process speech. Check connection, or use keyword buttons below.' },
+  'no-speech':     { msg: 'No speech detected', fix: 'Speak clearly after clicking mic. Try again.' },
+  'audio-capture': { msg: 'No microphone found', fix: 'Check your mic is plugged in and not used by another app.' },
+  'aborted':       { msg: 'Stopped', fix: '' },
+  'service-not-allowed': { msg: 'Speech service blocked', fix: 'Use Google Chrome for best voice support. Or use keyword buttons below.' },
+};
+
+function setVoiceUI(listening) {
+  isListening = listening;
+  ['voiceBtn','fabVoice'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('listening', listening);
+  });
+  const fab = document.getElementById('fabVoice');
+  if (fab) fab.textContent = listening ? '🛑' : '🎤';
+  const vs = document.getElementById('voiceStatus');
+  vs.classList.toggle('show', listening);
+  if (listening) document.getElementById('voiceText').textContent = 'Listening… speak now';
+}
+
+function showVoiceError(errCode) {
+  if (errCode === 'aborted') return;
+  const info = VOICE_ERRORS[errCode] || { msg: 'Voice error: ' + errCode, fix: 'Try keyword buttons or type in the search box.' };
+  document.getElementById('voiceErrTitle').textContent = '🎤 ' + info.msg;
+  document.getElementById('voiceErrFix').textContent = info.fix;
+  document.getElementById('voiceErrModal').style.display = 'flex';
+  document.getElementById('voiceKeyPanel').style.display = 'block';
+}
+
+function closeVoiceErr() {
+  document.getElementById('voiceErrModal').style.display = 'none';
+}
+
+function buildRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return null;
+  const r = new SR();
+  r.lang = 'en-IN';
+  r.continuous = false;
+  r.interimResults = true;
+  r.maxAlternatives = 3;
+
+  r.onstart = () => setVoiceUI(true);
+
+  r.onresult = (e) => {
+    // Pick best final result, or best interim
+    let best = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        best = e.results[i][0].transcript;
+        break;
+      }
+    }
+    if (!best) best = e.results[e.results.length - 1][0].transcript;
+    best = best.trim();
+    document.getElementById('voiceText').textContent = '🎤 ' + best;
+    document.getElementById('searchInput').value = best;
+    document.getElementById('clearBtn').style.display = 'block';
+    doSearch(best);
+  };
+
+  r.onend = () => setVoiceUI(false);
+
+  r.onerror = (e) => {
+    setVoiceUI(false);
+    showVoiceError(e.error);
+  };
+  return r;
+}
+
+function startListening() {
+  recognition = buildRecognition();
+  if (!recognition) { showVoiceError('service-not-allowed'); return; }
+  try { recognition.start(); }
+  catch(e) { showVoiceError('not-allowed'); }
+}
+
+function toggleVoice() {
+  if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+    showVoiceError('service-not-allowed'); return;
+  }
+  if (isListening) { recognition && recognition.stop(); return; }
+
+  // If we already have a live mic stream, start recognition directly — no prompt
+  if (window._micGranted) {
+    startListening(); return;
+  }
+
+  // Check saved permission state
+  if (navigator.permissions) {
+    navigator.permissions.query({ name: 'microphone' }).then(result => {
+      if (result.state === 'granted') {
+        window._micGranted = true;
+        startListening();
+      } else if (result.state === 'denied') {
+        showVoiceError('not-allowed');
+      } else {
+        // First time: ask once, cache the grant
+        navigator.mediaDevices.getUserMedia({ audio: true })
+          .then(stream => {
+            // Keep ONE silent stream alive so Chrome remembers permission this session
+            window._micStream = stream;
+            window._micGranted = true;
+            startListening();
+          })
+          .catch(err => {
+            if (err.name === 'NotFoundError') showVoiceError('audio-capture');
+            else showVoiceError('not-allowed');
+          });
+      }
+      // Listen for future permission changes
+      result.onchange = () => {
+        if (result.state === 'denied') window._micGranted = false;
+        if (result.state === 'granted') window._micGranted = true;
+      };
+    }).catch(() => startListening());
+  } else {
+    startListening();
+  }
+}
+
+// ── SHORTCUT KEY: Space (when not typing) or M key to toggle mic ──
+document.addEventListener('keydown', (e) => {
+  const tag = document.activeElement.tagName;
+  const isTyping = tag === 'INPUT' || tag === 'TEXTAREA';
+
+  // Space bar — only when NOT in search box
+  if (e.code === 'Space' && !isTyping) {
+    e.preventDefault();
+    toggleVoice();
+    showShortcutFeedback('SPACE');
+    return;
+  }
+
+  // Ctrl + M  or  Cmd + M — works everywhere including while typing
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'm') {
+    e.preventDefault();
+    toggleVoice();
+    showShortcutFeedback('CTRL+M');
+    return;
+  }
+});
+
+function showShortcutFeedback(key) {
+  const el = document.getElementById('shortcutPill');
+  if (!el) return;
+  el.textContent = isListening ? `🎤 ${key} — Listening…` : `⏹ ${key} — Stopped`;
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.style.opacity = '0', 1800);
+}
+
+// Voice keyword panel — visible when voice fails
+const VOICE_KEYWORDS = [
+  'async await','dependency injection','clustered index','JWT authentication',
+  'SOLID principles','entity framework n+1','transaction ACID','middleware pipeline',
+  'oracle package','git merge rebase','CQRS pattern','window function','deadlock',
+  'stored procedure function','.NET 8 features','repository unit of work',
+  'value type reference','garbage collection','IEnumerable IQueryable','abstract interface'
+];
+
+function buildVoiceKeyPanel() {
+  const panel = document.getElementById('voiceKeyPanel');
+  panel.innerHTML = `
+    <div style="font-size:11px;color:var(--muted);font-family:var(--mono);margin-bottom:8px;letter-spacing:.5px;">
+      🎤 VOICE FALLBACK — TAP A TOPIC:
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      ${VOICE_KEYWORDS.map(k => `<button onclick="voiceKeyClick('${k}')"
+        style="background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.3);
+        color:#fed7aa;padding:5px 11px;border-radius:8px;font-size:11.5px;
+        font-family:var(--mono);cursor:pointer;transition:all .15s;"
+        onmouseover="this.style.background='rgba(255,107,53,0.25)'"
+        onmouseout="this.style.background='rgba(255,107,53,0.1)'"
+        >${k}</button>`).join('')}
+    </div>`;
+}
+
+function voiceKeyClick(keyword) {
+  document.getElementById('searchInput').value = keyword;
+  document.getElementById('clearBtn').style.display = 'block';
+  document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
+  doSearch(keyword);
+  document.querySelector('.main').scrollIntoView({ behavior:'smooth' });
+}
+
+// ─────────────────────────────────────────────
+// SEARCH ENGINE
+// ─────────────────────────────────────────────
+function highlight(text, query) {
+  if (!query || query.length < 2) return text;
+  const words = query.trim().split(/\s+/).filter(w => w.length > 1);
+  if (!words.length) return text;
+  const pattern = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|');
+  const re = new RegExp(`(${pattern})`, 'gi');
+  return text.replace(re, '<mark>$1</mark>');
+}
+
+// Strip filler words so "what is dependency injection" → ["dependency","injection"]
+const FILLER = new Set(['what','is','are','the','a','an','how','does','do','explain',
+  'tell','me','about','difference','between','define','definition','meaning','use',
+  'when','to','why','give','example','examples','vs','and','or','in','of','for']);
+
+function cleanTerms(raw) {
+  return raw.toLowerCase().split(/[\s,?!.]+/)
+    .map(w => w.replace(/[^a-z0-9#+.]/g,''))
+    .filter(w => w.length >= 2 && !FILLER.has(w));
+}
+
+// Synonym map — voice and typed variants → canonical search term
+const SYNONYMS = {
+  'di':'dependency injection','ioc':'dependency injection','inversion of control':'dependency injection',
+  'di lifetime':'dependency injection','lifetime':'dependency injection',
+  'async':'async await','asynchronous':'async await','awaitable':'async await',
+  'jwt':'JWT authentication','json web token':'JWT authentication','bearer':'JWT authentication','token auth':'JWT authentication',
+  'ef':'entity framework','efcore':'entity framework','orm':'entity framework',
+  'sp':'stored procedure','proc':'stored procedure','sproc':'stored procedure',
+  'gc':'garbage collection','memory management':'garbage collection',
+  'pk':'primary key','fk':'foreign key',
+  'clustered':'clustered index','non clustered':'clustered index','nonclustered':'clustered index',
+  'acid':'transaction ACID','atomicity':'transaction ACID',
+  'n+1':'entity framework n+1','n 1 problem':'entity framework n+1',
+  'csharp':'C#','c sharp':'C#','dotnet':'.NET',
+  'repo':'repository','uow':'unit of work',
+  'mq':'message queue','rabbit':'RabbitMQ',
+  'microservices':'microservice','micro service':'microservice',
+  'git rebase':'git merge rebase','git merge':'git merge rebase',
+  'pr':'pull request','pull request':'pull request',
+  'window functions':'window function','row_number':'window function','rank':'window function',
+  'cte':'CTE','common table expression':'CTE',
+  'solid':'SOLID principles',
+  'ienumerable':'IEnumerable IQueryable','iqueryable':'IEnumerable IQueryable',
+  'value type':'value type reference','reference type':'value type reference',
+};
+
+function expandSynonyms(terms, raw) {
+  const expanded = [...terms];
+  const rawLow = raw.toLowerCase();
+  for (const [key, val] of Object.entries(SYNONYMS)) {
+    if (rawLow.includes(key)) {
+      val.toLowerCase().split(/\s+/).forEach(w => {
+        if (!expanded.includes(w)) expanded.push(w);
+      });
+    }
+  }
+  return expanded;
+}
+
+function scoreCard(card, terms, rawQuery) {
+  let score = 0;
+  const q = card.q.toLowerCase();
+  const a = card.a.toLowerCase();
+  const tags = card.tags.join(' ').toLowerCase();
+  const cat = card.cat.toLowerCase();
+  const allTerms = expandSynonyms(terms, rawQuery || '');
+
+  // Exact full-phrase match in question → massive boost
+  const rawClean = (rawQuery || '').toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim();
+  if (rawClean.length > 3 && q.includes(rawClean)) score += 60;
+  if (rawClean.length > 3 && tags.includes(rawClean)) score += 50;
+
+  for (const t of allTerms) {
+    // Tag exact word match
+    const tagWords = tags.split(/\s+/);
+    if (tagWords.some(tw => tw === t)) score += 18;
+    else if (tags.includes(t)) score += 10;
+    // Question match
+    if (q.includes(t)) score += 12;
+    // Category match
+    if (cat.includes(t)) score += 8;
+    // Answer match
+    if (a.includes(t)) score += 3;
+  }
+
+  // Boost MUST-know cards slightly
+  if (card.priority === 'must') score += 3;
+
+  // Penalise if NO core terms hit the question at all
+  const coreHitsQ = allTerms.filter(t => q.includes(t)).length;
+  if (coreHitsQ === 0 && score < 20) score = Math.floor(score * 0.4);
+
+  return score;
+}
+
+let currentQuery = '';
+
+function doSearch(query) {
+  currentQuery = query.trim();
+  const input = document.getElementById('searchInput');
+  const clearBtn = document.getElementById('clearBtn');
+  const container = document.getElementById('cardContainer');
+  const noResults = document.getElementById('noResults');
+  const resultsInfo = document.getElementById('resultsInfo');
+  const resultsText = document.getElementById('resultsText');
+
+  clearBtn.style.display = currentQuery ? 'block' : 'none';
+
+  if (!currentQuery) {
+    renderAll();
+    resultsInfo.style.display = 'none';
+    noResults.style.display = 'none';
+    return;
+  }
+
+  const terms = cleanTerms(currentQuery);
+  if (!terms.length) { renderAll(); return; }
+
+  const scored = QA.map(card => ({ card, score: scoreCard(card, terms, currentQuery) }))
+    .filter(x => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  if (!scored.length) {
+    container.innerHTML = '';
+    noResults.style.display = 'block';
+    resultsInfo.style.display = 'none';
+    return;
+  }
+
+  noResults.style.display = 'none';
+  resultsInfo.style.display = 'flex';
+  resultsText.textContent = `${scored.length} result${scored.length > 1 ? 's' : ''} for "${currentQuery}"`;
+
+  container.innerHTML = scored.map(({ card }) => renderCard(card, currentQuery)).join('');
+}
+
+function renderAll() {
+  const container = document.getElementById('cardContainer');
+  const groups = {};
+  QA.forEach(card => {
+    if (!groups[card.cat]) groups[card.cat] = [];
+    groups[card.cat].push(card);
+  });
+
+  let html = '';
+  for (const [cat, cards] of Object.entries(groups)) {
+    html += `<div class="cat-group">
+      <div class="cat-label">${cards[0].color ? `<span style="color:${cards[0].color}">●</span>` : ''} ${cat}</div>
+      ${cards.map(c => renderCard(c, '')).join('')}
+    </div>`;
+  }
+  container.innerHTML = html;
+}
+
+function renderCard(card, query) {
+  const tagColors = {
+    "C# Core": "#00e5ff", ".NET 6 / 8": "#a855f7",
+    "Web API": "#10b981", "MS SQL": "#f59e0b",
+    "EF Core": "#10b981", "Oracle": "#ff6b35",
+    "Architecture": "#a855f7", "Git": "#10b981"
+  };
+  const color = tagColors[card.cat] || '#00e5ff';
+  const priHtml = card.priority === 'must' ? '<span class="pri must">MUST</span>' : '<span class="pri should">SHOULD</span>';
+  const qText = query ? highlight(card.q, query) : card.q;
+  const aText = query ? highlight(card.a, query) : card.a;
+
+  let codeHtml = '';
+  if (card.code) {
+    codeHtml = `<div class="code-block">${card.code}</div>`;
+  }
+
+  return `<div class="qa-card" id="qac-${card.id}" onclick="toggleCard(${card.id})">
+    <div class="qa-header">
+      <span class="qa-tag" style="background:${color}22;color:${color};border:1px solid ${color}44">${card.cat}</span>
+      <span class="qa-q-text">${qText}${priHtml}</span>
+      <div class="qa-toggle">▼</div>
+    </div>
+    <div class="qa-body">
+      <div class="qa-answer">
+        ${aText.replace(/\n/g, '<br>')}
+        ${codeHtml}
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(id) {
+  const el = document.getElementById('qac-' + id);
+  if (!el) return;
+  const isOpen = el.classList.contains('open');
+  // close all
+  document.querySelectorAll('.qa-card.open').forEach(c => c.classList.remove('open'));
+  if (!isOpen) el.classList.add('open');
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearBtn').style.display = 'none';
+  document.getElementById('noResults').style.display = 'none';
+  document.getElementById('resultsInfo').style.display = 'none';
+  document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
+  currentQuery = '';
+  renderAll();
+}
+
+function quickSearch(el, query) {
+  document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('searchInput').value = query;
+  doSearch(query);
+  document.querySelector('.main').scrollIntoView({ behavior: 'smooth' });
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hide');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add('hide'), 3000);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('totalCount').textContent = QA.length + ' Q&A';
+  renderAll();
+  buildVoiceKeyPanel();
+
+  // Show localhost tip only when opened as a file://
+  if (location.protocol === 'file:') {
+    document.getElementById('localTip').style.display = 'block';
+  }
+
+  const input = document.getElementById('searchInput');
+  let debounceTimer;
+  input.addEventListener('input', e => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
+      doSearch(e.target.value);
+    }, 180);
+  });
+
+  // Detect voice support and show correct UI state
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    // No speech API at all — show keyword panel right away
+    document.getElementById('voiceBtn').title = 'Voice not supported — use keyword buttons';
+    document.getElementById('voiceBtn').style.opacity = '0.5';
+    document.getElementById('fabVoice').style.opacity = '0.5';
+    document.getElementById('voiceKeyPanel').style.display = 'block';
+  }
+
+  // Close modal on backdrop click
+  document.getElementById('voiceErrModal').addEventListener('click', function(e) {
+    if (e.target === this) closeVoiceErr();
+  });
+});
+</script>
+</body>
+</html>
