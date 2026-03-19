@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>MT Interview — Smart Search</title>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1097,34 +1097,68 @@ function buildRecognition() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return null;
   const r = new SR();
-  r.lang = 'en-IN';
+
+  // Mobile Chrome works best with these exact settings
+  r.lang = navigator.language || 'en-IN';
   r.continuous = false;
-  r.interimResults = true;
-  r.maxAlternatives = 3;
+  r.interimResults = false;  // false = wait for FINAL result on mobile
+  r.maxAlternatives = 1;
 
-  r.onstart = () => setVoiceUI(true);
-
-  r.onresult = (e) => {
-    // Pick best final result, or best interim
-    let best = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) {
-        best = e.results[i][0].transcript;
-        break;
-      }
-    }
-    if (!best) best = e.results[e.results.length - 1][0].transcript;
-    best = best.trim();
-    document.getElementById('voiceText').textContent = '🎤 ' + best;
-    document.getElementById('searchInput').value = best;
-    document.getElementById('clearBtn').style.display = 'block';
-    doSearch(best);
+  r.onstart = () => {
+    setVoiceUI(true);
+    // Keep screen awake hint on mobile
+    document.getElementById('voiceText').textContent = 'Listening… speak now 🎤';
   };
 
-  r.onend = () => setVoiceUI(false);
+  // onresult: fires with final result on mobile Chrome
+  r.onresult = (e) => {
+    try {
+      // Grab the last final result available
+      let transcript = '';
+      for (let i = 0; i < e.results.length; i++) {
+        if (e.results[i].isFinal || e.results[i][0].transcript) {
+          transcript = e.results[i][0].transcript;
+        }
+      }
+      transcript = transcript.trim();
+      if (!transcript) return;
+
+      console.log('[Voice] Got:', transcript); // debug
+
+      // Update UI
+      document.getElementById('voiceText').textContent = '✅ Heard: ' + transcript;
+      const inp = document.getElementById('searchInput');
+      inp.value = transcript;
+      document.getElementById('clearBtn').style.display = 'block';
+      document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
+
+      // Small delay so UI updates are visible before search renders
+      setTimeout(() => doSearch(transcript), 80);
+    } catch(err) {
+      console.error('[Voice] onresult error:', err);
+    }
+  };
+
+  r.onspeechend = () => {
+    // Force stop after speech ends — important on mobile
+    try { r.stop(); } catch(e) {}
+  };
+
+  r.onend = () => {
+    setVoiceUI(false);
+    // If search box still empty after recognition ended, show hint
+    const val = document.getElementById('searchInput').value;
+    if (!val) {
+      document.getElementById('voiceText').textContent = 'Nothing heard — try again';
+      setTimeout(() => {
+        document.getElementById('voiceStatus').classList.remove('show');
+      }, 2000);
+    }
+  };
 
   r.onerror = (e) => {
     setVoiceUI(false);
+    console.error('[Voice] error:', e.error);
     showVoiceError(e.error);
   };
   return r;
@@ -1148,7 +1182,14 @@ function toggleVoice() {
     startListening(); return;
   }
 
-  // Check saved permission state
+  // On HTTPS (GitHub Pages / localhost) — SpeechRecognition handles permission itself
+  // Just start directly; browser will prompt if needed and remember on HTTPS
+  if (location.protocol === 'https:' || location.hostname === 'localhost') {
+    startListening();
+    return;
+  }
+
+  // On file:// — need explicit getUserMedia to trigger Chrome permission prompt
   if (navigator.permissions) {
     navigator.permissions.query({ name: 'microphone' }).then(result => {
       if (result.state === 'granted') {
@@ -1157,10 +1198,8 @@ function toggleVoice() {
       } else if (result.state === 'denied') {
         showVoiceError('not-allowed');
       } else {
-        // First time: ask once, cache the grant
         navigator.mediaDevices.getUserMedia({ audio: true })
           .then(stream => {
-            // Keep ONE silent stream alive so Chrome remembers permission this session
             window._micStream = stream;
             window._micGranted = true;
             startListening();
@@ -1170,10 +1209,8 @@ function toggleVoice() {
             else showVoiceError('not-allowed');
           });
       }
-      // Listen for future permission changes
       result.onchange = () => {
-        if (result.state === 'denied') window._micGranted = false;
-        if (result.state === 'granted') window._micGranted = true;
+        window._micGranted = (result.state === 'granted');
       };
     }).catch(() => startListening());
   } else {
@@ -1485,12 +1522,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const input = document.getElementById('searchInput');
   let debounceTimer;
-  input.addEventListener('input', e => {
+
+  function handleSearch(val) {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       document.querySelectorAll('.qtag').forEach(t => t.classList.remove('active'));
-      doSearch(e.target.value);
+      doSearch(val);
     }, 180);
+  }
+
+  // 'input' for desktop typing
+  input.addEventListener('input', e => handleSearch(e.target.value));
+  // 'change' + 'search' for mobile keyboard "Search/Go" button
+  input.addEventListener('change', e => handleSearch(e.target.value));
+  input.addEventListener('search', e => handleSearch(e.target.value));
+  // 'keyup' Enter for any device
+  input.addEventListener('keyup', e => {
+    if (e.key === 'Enter') { handleSearch(e.target.value); input.blur(); }
   });
 
   // Detect voice support and show correct UI state
